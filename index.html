@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HeritageTree Builder</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <!-- Babel standalone to compile JSX in browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* Custom Animations */
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        @keyframes scaleUp {
+            from {
+                transform: scale(0.95);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        .animate-slide-in-right {
+            animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-scale-up {
+            animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 antialiased">
+
+    <!-- Container where React will render our App -->
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Custom Inline SVG Icon Component to bypass external lucide-react dependencies
+        const Icon = ({ name, className = "h-4 w-4" }) => {
+            const icons = {
+                Plus: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                ),
+                Trash2: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                ),
+                Edit3: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                    </svg>
+                ),
+                Search: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.637 10.637z" />
+                    </svg>
+                ),
+                Download: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                ),
+                Upload: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                    </svg>
+                ),
+                RotateCcw: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                    </svg>
+                ),
+                Printer: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.617 0-1.11-.474-1.12-1.09L5.9 18m11.76 0c.3 0 .574-.15.733-.415a2.53 2.53 0 00.313-1.026c.03-.272.05-.547.06-.824.007-.205-.124-.38-.329-.421-.301-.06-.602-.119-.906-.176M5.9 18a1.5 1.5 0 01-.733-.415 2.53 2.53 0 01-.313-1.026a51.09 51.09 0 01-.06-.824c-.007-.205.124-.38.329-.421.301-.06.602-.119.906-.176m1.12-2.148V13.83m10.56 0v.543m-10.56 0h10.56m-10.56 0c-.3 0-.574-.15-.733-.415a2.53 2.53 0 01-.313-1.026c-.03-.272-.05-.547-.06-.824-.007-.205.124-.38.329-.421c.302-.06.602-.119.907-.176m10.56 0c.3 0 .574-.15.733-.415a2.53 2.53 0 00.313-1.026c.03-.272.05-.547.06-.824c.007-.205-.124-.38-.329-.421a48.39 48.39 0 00-.907-.176M14.25 9v3.75m-4.5-3.75v3.75m0-11.25H14.25m-4.5 0A2.25 2.25 0 007.5 3.75V9h9V3.75A2.25 2.25 0 0014.25 1.5h-4.5z" />
+                    </svg>
+                ),
+                Heart: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+                    </svg>
+                ),
+                ChevronRight: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
+                ),
+                Users: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.115a8.312 8.312 0 01-.333 2.224M12 11.05a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zm9.671 2.25a2.5 2.5 0 11-4.816-1.306 2.5 2.5 0 014.816 1.306zM2 19.743c0-3.855 3.582-6.508 8.06-6.508 4.478 0 8.06 2.653 8.06 6.508M13 5.05a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                    </svg>
+                ),
+                Sparkles: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 21l-.813-5.096L3 15l5.096-.813L9 9l.813 5.096L15 15l-5.096.813zM18.187 6.187L18 8.5l-.187-2.313L15.5 6l2.313-.187L18 3.5l.187 2.313L20.5 6l-2.313.187z" />
+                    </svg>
+                ),
+                Layers: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m11.142 0L21.75 12l-4.179-2.25m-11.142 0L12 7.5l4.179 2.25m-11.142 0l4.179 2.25m4.179-2.25L12 16.5m0 0l-4.179-2.25m4.179 2.25l4.179-2.25M12 16.5V21" />
+                    </svg>
+                ),
+                LayoutGrid: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                    </svg>
+                ),
+                Settings: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127c.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.43l-1.003.828c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.43l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.991l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128c.332-.183.582-.495.645-.869l.214-1.28z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                ),
+                X: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                ),
+                Check: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                ),
+                Calendar: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                    </svg>
+                ),
+                BookOpen: (
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                    </svg>
+                )
+            };
+            return icons[name] || (
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className={className}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
+                </svg>
+            );
+        };
+
+        const INITIAL_FAMILY_TREE = {
+            id: "root-person",
+            name: "Arthur Pendragon",
+            type: "person",
+            gender: "male",
+            birthDate: "1945-05-12",
+            deathDate: "2018-11-30",
+            notes: "Family patriarch. Founded the family enterprise.",
+            avatar: "👨‍🦳",
+            partners: [
+                {
+                    id: "partner-1",
+                    name: "Guinevere Pendragon",
+                    type: "partner",
+                    marriageDate: "1968-06-20",
+                    notes: "Devoted grandmother, avid gardener.",
+                    avatar: "👩‍🦳",
+                    children: [
+                        {
+                            id: "child-1-1",
+                            name: "Charles Pendragon",
+                            type: "person",
+                            gender: "male",
+                            birthDate: "1970-04-15",
+                            avatar: "👨",
+                            notes: "Senior architect, loves classical music.",
+                            partners: [
+                                {
+                                    id: "partner-1-1-1",
+                                    name: "Catherine Pendragon",
+                                    type: "partner",
+                                    marriageDate: "1995-09-08",
+                                    avatar: "👩",
+                                    children: [
+                                        {
+                                            id: "child-1-1-1",
+                                            name: "Liam Pendragon",
+                                            type: "person",
+                                            gender: "male",
+                                            birthDate: "1998-01-22",
+                                            avatar: "👦",
+                                            notes: "Software developer, video game enthusiast.",
+                                            partners: []
+                                        },
+                                        {
+                                            id: "child-1-1-2",
+                                            name: "Chloe Pendragon",
+                                            type: "person",
+                                            gender: "female",
+                                            birthDate: "2001-07-14",
+                                            avatar: "👧",
+                                            notes: "Graphic designer and illustrator.",
+                                            partners: []
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            id: "child-1-2",
+                            name: "Elizabeth Smith",
+                            type: "person",
+                            gender: "female",
+                            birthDate: "1973-10-05",
+                            avatar: "👩",
+                            notes: "Pediatrician, loves hiking and outdoors.",
+                            partners: [
+                                {
+                                    id: "partner-1-2-1",
+                                    name: "Michael Smith",
+                                    type: "partner",
+                                    marriageDate: "1999-05-15",
+                                    avatar: "👨",
+                                    children: [
+                                        {
+                                            id: "child-1-2-1",
+                                            name: "Olivia Smith",
+                                            type: "person",
+                                            gender: "female",
+                                            birthDate: "2005-03-12",
+                                            avatar: "👩",
+                                            notes: "High school track and field captain.",
+                                            partners: []
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            id: "child-1-3",
+                            name: "David Pendragon",
+                            type: "person",
+                            gender: "male",
+                            birthDate: "1978-12-18",
+                            avatar: "👨",
+                            notes: "Wildlife photographer, traveler.",
+                            partners: []
+                        }
+                    ]
+                },
+                {
+                    id: "partner-2",
+                    name: "Eleanor Vance",
+                    type: "partner",
+                    marriageDate: "1988-10-10",
+                    notes: "Accomplished concert pianist.",
+                    avatar: "👩",
+                    children: [
+                        {
+                            id: "child-1-4",
+                            name: "Sophia Pendragon",
+                            type: "person",
+                            gender: "female",
+                            birthDate: "1991-03-30",
+                            avatar: "👩",
+                            notes: "Marine biologist currently researching in Fiji.",
+                            partners: []
+                        }
+                    ]
+                }
+            ]
+        };
+
+        function App() {
+            const [tree, setTree] = useState(() => {
+                const saved = localStorage.getItem('family_tree_data');
+                return saved ? JSON.parse(saved) : INITIAL_FAMILY_TREE;
+            });
+
+            const [searchQuery, setSearchQuery] = useState('');
+            const [editingNode, setEditingNode] = useState(null);
+            const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+            const [activeTab, setActiveTab] = useState('tree'); // 'tree' or 'stats'
+            const [theme, setTheme] = useState('slate'); // 'slate', 'emerald', 'indigo'
+            const [viewMode, setViewMode] = useState('linear'); // 'linear' or 'compact'
+            const [toast, setToast] = useState(null);
+            const fileInputRef = useRef(null);
+
+            useEffect(() => {
+                localStorage.setItem('family_tree_data', JSON.stringify(tree));
+            }, [tree]);
+
+            const showToast = (message, type = 'success') => {
+                setToast({ message, type });
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            const cloneTree = (node) => {
+                if (!node) return null;
+                const cloned = { ...node };
+                if (cloned.partners) {
+                    cloned.partners = cloned.partners.map(p => {
+                        const clonedPartner = { ...p };
+                        if (clonedPartner.children) {
+                            clonedPartner.children = clonedPartner.children.map(c => cloneTree(c));
+                        }
+                        return clonedPartner;
+                    });
+                }
+                return cloned;
+            };
+
+            const findAndModify = (root, targetId, callback) => {
+                const cloned = cloneTree(root);
+                const search = (node, parent = null) => {
+                    if (!node) return false;
+                    if (node.id === targetId) {
+                        callback(node, parent);
+                        return true;
+                    }
+                    if (node.type === 'person' && node.partners) {
+                        for (let partner of node.partners) {
+                            if (search(partner, node)) return true;
+                        }
+                    } else if (node.type === 'partner' && node.children) {
+                        for (let child of node.children) {
+                            if (search(child, node)) return true;
+                        }
+                    }
+                    return false;
+                };
+                search(cloned);
+                return cloned;
+            };
+
+            const getLabeledTree = (root) => {
+                const cloned = cloneTree(root);
+                const assignLabels = (node, prefix = "1") => {
+                    if (!node) return;
+                    node.label = prefix;
+
+                    if (node.type === 'person') {
+                        let childIndex = 0;
+                        node.partners.forEach((partner, partnerIdx) => {
+                            const partnerLabel = `${prefix}P${partnerIdx + 1}`;
+                            assignLabels(partner, partnerLabel);
+
+                            partner.children.forEach((child) => {
+                                childIndex++;
+                                const childPrefix = `${prefix}${childIndex}`;
+                                assignLabels(child, childPrefix);
+                            });
+                        });
+                    }
+                };
+                assignLabels(cloned);
+                return cloned;
+            };
+
+            const labeledTree = getLabeledTree(tree);
+
+            const handleAddPartner = (personId) => {
+                const updated = findAndModify(tree, personId, (node) => {
+                    const newPartner = {
+                        id: `partner-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                        name: `New Partner`,
+                        type: "partner",
+                        avatar: "👩",
+                        marriageDate: "",
+                        notes: "",
+                        children: []
+                    };
+                    if (!node.partners) node.partners = [];
+                    node.partners.push(newPartner);
+                });
+                setTree(updated);
+                showToast("Added partner block successfully!");
+            };
+
+            const handleAddChild = (partnerId) => {
+                const updated = findAndModify(tree, partnerId, (node) => {
+                    const newChild = {
+                        id: `child-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                        name: `New Child`,
+                        type: "person",
+                        gender: "unspecified",
+                        avatar: "👶",
+                        birthDate: "",
+                        notes: "",
+                        partners: []
+                    };
+                    if (!node.children) node.children = [];
+                    node.children.push(newChild);
+                });
+                setTree(updated);
+                showToast("Added child block below partner!");
+            };
+
+            const handleDeleteNode = (nodeId) => {
+                if (nodeId === tree.id) {
+                    showToast("Cannot delete the root person of the family tree!", "error");
+                    setDeleteConfirmation(null);
+                    return;
+                }
+                const updated = findAndModify(tree, nodeId, (node, parent) => {
+                    if (!parent) return;
+                    if (parent.type === 'person') {
+                        parent.partners = parent.partners.filter(p => p.id !== nodeId);
+                    } else if (parent.type === 'partner') {
+                        parent.children = parent.children.filter(c => c.id !== nodeId);
+                    }
+                });
+                setTree(updated);
+                setDeleteConfirmation(null);
+                showToast("Successfully deleted block and descendants.");
+            };
+
+            const handleSaveEdit = (editedData) => {
+                const updated = findAndModify(tree, editedData.id, (node) => {
+                    Object.assign(node, editedData);
+                });
+                setTree(updated);
+                setEditingNode(null);
+                showToast("Profile details updated.");
+            };
+
+            const handleExportJSON = () => {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(tree, null, 2));
+                const downloadAnchor = document.createElement('a');
+                downloadAnchor.setAttribute("href", dataStr);
+                downloadAnchor.setAttribute("download", `family-tree-${new Date().toISOString().split('T')[0]}.json`);
+                document.body.appendChild(downloadAnchor);
+                downloadAnchor.click();
+                downloadAnchor.remove();
+                showToast("Tree configuration exported!");
+            };
+
+            const handleImportJSON = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const importedData = JSON.parse(event.target.result);
+                        if (importedData && importedData.type === 'person') {
+                            setTree(importedData);
+                            showToast("Family tree imported successfully!");
+                        } else {
+                            showToast("Invalid format. File must contain a root person node.", "error");
+                        }
+                    } catch (err) {
+                        showToast("Error parsing file. Invalid JSON.", "error");
+                    }
+                };
+                reader.readAsText(file);
+            };
+
+            const handleReset = () => {
+                if (window.confirm("Reset back to default family tree? This will overwrite your changes.")) {
+                    setTree(INITIAL_FAMILY_TREE);
+                    showToast("Reset successfully.");
+                }
+            };
+
+            const getStatistics = (root) => {
+                let totalPeople = 0;
+                let totalPartners = 0;
+                let genderStats = { male: 0, female: 0, unspecified: 0 };
+                let maxGenerations = 0;
+
+                const traverse = (node, currentGen = 1) => {
+                    if (!node) return;
+                    if (node.type === 'person') {
+                        totalPeople++;
+                        genderStats[node.gender || 'unspecified']++;
+                        maxGenerations = Math.max(maxGenerations, currentGen);
+                        node.partners.forEach(partner => {
+                            totalPartners++;
+                            partner.children.forEach(child => {
+                                traverse(child, currentGen + 1);
+                            });
+                        });
+                    }
+                };
+                traverse(root);
+                return { totalPeople, totalPartners, genderStats, maxGenerations };
+            };
+
+            const stats = getStatistics(tree);
+
+            const searchTreeNodes = (root, query) => {
+                if (!query) return [];
+                const results = [];
+                const traverse = (node) => {
+                    if (!node) return;
+                    const matchName = node.name.toLowerCase().includes(query.toLowerCase());
+                    const matchLabel = node.label && node.label.toLowerCase().includes(query.toLowerCase());
+                    const matchNotes = node.notes && node.notes.toLowerCase().includes(query.toLowerCase());
+                    if (matchName || matchLabel || matchNotes) {
+                        results.push(node);
+                    }
+                    if (node.type === 'person' && node.partners) {
+                        node.partners.forEach(partner => traverse(partner));
+                    } else if (node.type === 'partner' && node.children) {
+                        node.children.forEach(child => traverse(child));
+                    }
+                };
+                traverse(labeledTree);
+                return results;
+            };
+
+            const searchResults = searchTreeNodes(labeledTree, searchQuery);
+
+            const themeStyles = {
+                slate: {
+                    bg: "bg-slate-50",
+                    primary: "bg-slate-800 text-white hover:bg-slate-900",
+                    cardPerson: "bg-white border-slate-200 text-slate-800 hover:border-slate-400",
+                    cardPartner: "bg-rose-50/50 border-rose-200 text-rose-800 hover:border-rose-300",
+                    borderAccent: "border-slate-300",
+                    gradientHeader: "from-slate-800 to-slate-900"
+                },
+                emerald: {
+                    bg: "bg-emerald-50/30",
+                    primary: "bg-emerald-700 text-white hover:bg-emerald-800",
+                    cardPerson: "bg-white border-emerald-100 text-emerald-900 hover:border-emerald-300",
+                    cardPartner: "bg-rose-50/50 border-rose-200 text-rose-800 hover:border-rose-300",
+                    borderAccent: "border-emerald-200",
+                    gradientHeader: "from-emerald-800 to-emerald-950"
+                },
+                indigo: {
+                    bg: "bg-indigo-50/20",
+                    primary: "bg-indigo-700 text-white hover:bg-indigo-800",
+                    cardPerson: "bg-white border-indigo-100 text-indigo-900 hover:border-indigo-300",
+                    cardPartner: "bg-pink-50/50 border-pink-200 text-pink-800 hover:border-pink-300",
+                    borderAccent: "border-indigo-200",
+                    gradientHeader: "from-indigo-800 to-indigo-950"
+                }
+            };
+
+            const currentTheme = themeStyles[theme] || themeStyles.slate;
+
+            return (
+                <div className={`min-h-screen ${currentTheme.bg} flex flex-col font-sans transition-all duration-300 print:bg-white`}>
+                    
+                    {/* Toast Notification */}
+                    {toast && (
+                        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-2xl transition-all border bg-white text-slate-800 border-slate-200 animate-bounce">
+                            <span className="flex h-2 w-2 relative">
+                                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${toast.type === 'error' ? 'bg-red-500' : 'bg-green-500'}`}></span>
+                                <span className={`relative inline-flex rounded-full h-2 w-2 ${toast.type === 'error' ? 'bg-red-500' : 'bg-green-500'}`}></span>
+                            </span>
+                            <span className="text-sm font-semibold">{toast.message}</span>
+                        </div>
+                    )}
+
+                    {/* Navigation Header */}
+                    <header className={`bg-gradient-to-r ${currentTheme.gradientHeader} shadow-md text-white py-5 px-6 print:hidden`}>
+                        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <div className="bg-white/10 p-2.5 rounded-xl border border-white/20">
+                                    <Icon name="Users" className="h-6 w-6 text-rose-300" />
+                                </div>
+                                <div>
+                                    <h1 className="text-2xl font-black tracking-tight flex items-center gap-2">
+                                        HeritageTree <span className="text-xs bg-rose-500 text-white font-semibold py-0.5 px-2 rounded-full uppercase tracking-wider">Builder</span>
+                                    </h1>
+                                    <p className="text-xs text-slate-300 mt-0.5">Build, number, and archive hierarchical lineages interactively.</p>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <div className="hidden lg:flex items-center gap-4 bg-white/10 px-4 py-1.5 rounded-lg text-xs mr-2 border border-white/5">
+                                    <div>Total Members: <strong className="text-rose-300 font-bold">{stats.totalPeople + stats.totalPartners}</strong></div>
+                                    <div className="w-px h-4 bg-white/20"></div>
+                                    <div>Generations: <strong className="text-rose-300 font-bold">{stats.maxGenerations}</strong></div>
+                                </div>
+
+                                <button 
+                                    onClick={() => fileInputRef.current.click()} 
+                                    className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-medium text-xs px-3 py-2 rounded-lg transition border border-white/10"
+                                    title="Import JSON Tree Configuration"
+                                >
+                                    <Icon name="Upload" className="h-3.5 w-3.5" />
+                                    <span>Import</span>
+                                </button>
+                                <input 
+                                    type="file" 
+                                    ref={fileInputRef} 
+                                    onChange={handleImportJSON} 
+                                    accept=".json" 
+                                    className="hidden" 
+                                />
+
+                                <button 
+                                    onClick={handleExportJSON} 
+                                    className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-medium text-xs px-3 py-2 rounded-lg transition border border-white/10"
+                                    title="Export JSON Configuration File"
+                                >
+                                    <Icon name="Download" className="h-3.5 w-3.5" />
+                                    <span>Export</span>
+                                </button>
+
+                                <button 
+                                    onClick={() => window.print()} 
+                                    className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-medium text-xs px-3 py-2 rounded-lg transition border border-white/10"
+                                    title="Print Family Tree"
+                                >
+                                    <Icon name="Printer" className="h-3.5 w-3.5" />
+                                    <span>Print</span>
+                                </button>
+
+                                <button 
+                                    onClick={handleReset} 
+                                    className="flex items-center gap-1.5 bg-rose-600/90 hover:bg-rose-600 text-white font-medium text-xs px-3 py-2 rounded-lg transition shadow-sm"
+                                    title="Reset to sample tree"
+                                >
+                                    <Icon name="RotateCcw" className="h-3.5 w-3.5" />
+                                    <span>Reset Sample</span>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Workspace Grid */}
+                    <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 flex flex-col lg:flex-row gap-6">
+                        
+                        {/* Sidebar */}
+                        <div className="w-full lg:w-[320px] shrink-0 flex flex-col gap-6 print:hidden">
+                            
+                            {/* View & Theme controls */}
+                            <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col gap-4">
+                                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                    <Icon name="Settings" className="h-4 w-4 text-slate-500" /> View Customization
+                                </h3>
+                                
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tree Presentation</label>
+                                    <div className="grid grid-cols-2 gap-2 bg-slate-50 p-1 rounded-lg">
+                                        <button
+                                            onClick={() => setViewMode('linear')}
+                                            className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded text-xs font-semibold transition ${viewMode === 'linear' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                                        >
+                                            <Icon name="Layers" className="h-3.5 w-3.5" />
+                                            <span>Sequential</span>
+                                        </button>
+                                        <button
+                                            onClick={() => setViewMode('compact')}
+                                            className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded text-xs font-semibold transition ${viewMode === 'compact' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                                        >
+                                            <Icon name="LayoutGrid" className="h-3.5 w-3.5" />
+                                            <span>Compact</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Accent Theme</label>
+                                    <div className="flex gap-2">
+                                        {['slate', 'emerald', 'indigo'].map((themeName) => (
+                                            <button
+                                                key={themeName}
+                                                onClick={() => setTheme(themeName)}
+                                                className={`w-8 h-8 rounded-full border-2 transition-transform capitalize flex items-center justify-center ${theme === themeName ? 'scale-110 ring-2 ring-rose-300' : ''}`}
+                                                style={{
+                                                    backgroundColor: themeName === 'slate' ? '#334155' : themeName === 'emerald' ? '#047857' : '#4338ca'
+                                                }}
+                                                title={`${themeName} Theme`}
+                                            >
+                                                {theme === themeName && <Icon name="Check" className="h-4 w-4 text-white" />}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Search */}
+                            <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
+                                    <Icon name="Search" className="h-4 w-4 text-slate-500" /> Quick Search
+                                </h3>
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        placeholder="Search by name or ID (e.g., 11)..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none transition"
+                                    />
+                                    <div className="absolute left-3 top-2.5">
+                                        <Icon name="Search" className="h-4 w-4 text-slate-400" />
+                                    </div>
+                                    {searchQuery && (
+                                        <button 
+                                            onClick={() => setSearchQuery('')}
+                                            className="absolute right-3 top-2.5 hover:text-red-500 text-slate-400 transition"
+                                        >
+                                            <Icon name="X" className="h-4 w-4" />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {searchQuery && (
+                                    <div className="mt-3 flex flex-col gap-2 max-h-[220px] overflow-y-auto">
+                                        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Results ({searchResults.length})</p>
+                                        {searchResults.length === 0 ? (
+                                            <p className="text-xs text-slate-400 py-2">No matching people found.</p>
+                                        ) : (
+                                            searchResults.map((result) => (
+                                                <button
+                                                    key={result.id}
+                                                    onClick={() => {
+                                                        setEditingNode(result);
+                                                        setSearchQuery('');
+                                                    }}
+                                                    className="flex items-center justify-between text-left p-2 rounded-lg bg-slate-50 hover:bg-slate-100 transition border border-slate-100"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-lg">{result.avatar || (result.type === 'person' ? '👤' : '💖')}</span>
+                                                        <div>
+                                                            <p className="text-xs font-bold text-slate-800 line-clamp-1">{result.name}</p>
+                                                            <p className="text-[10px] text-slate-400">Structural ID: {result.label}</p>
+                                                        </div>
+                                                    </div>
+                                                    <Icon name="ChevronRight" className="h-3 w-3 text-slate-400" />
+                                                </button>
+                                            ))
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Informative Tabs */}
+                            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                                <div className="flex border-b border-slate-100">
+                                    <button
+                                        onClick={() => setActiveTab('tree')}
+                                        className={`flex-1 py-3 text-center text-xs font-bold border-b-2 transition ${activeTab === 'tree' ? 'border-rose-500 text-rose-600 bg-rose-50/20' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                    >
+                                        Legend & Tools
+                                    </button>
+                                    <button
+                                        onClick={() => setActiveTab('stats')}
+                                        className={`flex-1 py-3 text-center text-xs font-bold border-b-2 transition ${activeTab === 'stats' ? 'border-rose-500 text-rose-600 bg-rose-50/20' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                                    >
+                                        Analytics
+                                    </button>
+                                </div>
+
+                                <div className="p-5">
+                                    {activeTab === 'tree' && (
+                                        <div className="flex flex-col gap-4">
+                                            <div>
+                                                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">Block Color Scheme</h4>
+                                                <div className="flex flex-col gap-2">
+                                                    <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                                                        <div className="w-4 h-4 rounded border border-slate-300 bg-white shadow-sm shrink-0"></div>
+                                                        <span>Primary Family Member (White)</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                                                        <div className="w-4 h-4 rounded border border-rose-200 bg-rose-50 shadow-sm shrink-0"></div>
+                                                        <span>Partner/Spouse Block (Pink)</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="h-px bg-slate-100"></div>
+
+                                            <div>
+                                                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">How Tree Builder Works</h4>
+                                                <ul className="text-xs text-slate-600 flex flex-col gap-2 list-disc pl-4">
+                                                    <li>Click <strong className="text-slate-800 font-semibold">"P"</strong> on any family member card to add a spouse/partner.</li>
+                                                    <li>Multiple partners are labeled sequentially: <code className="bg-slate-100 font-mono px-1 rounded">1P1</code>, <code className="bg-slate-100 font-mono px-1 rounded">1P2</code>.</li>
+                                                    <li>Click the <strong className="text-rose-600 font-semibold">"+"</strong> button on a partner card to add a child.</li>
+                                                    <li>Children labels are automatically assigned cumulative indices (e.g. <code className="bg-slate-100 font-mono px-1 rounded">11</code>, <code className="bg-slate-100 font-mono px-1 rounded">12</code>) based on order of birth/creation.</li>
+                                                    <li>Click <strong className="text-slate-800 font-semibold">"x"</strong> on top right of any card to recursively delete that entity and its full subtree.</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activeTab === 'stats' && (
+                                        <div className="flex flex-col gap-3 text-xs">
+                                            <h4 className="font-bold text-slate-800 uppercase tracking-wider mb-1">Tree Demographics</h4>
+                                            <div className="grid grid-cols-2 gap-2 text-center">
+                                                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                                                    <p className="text-[10px] text-slate-400 font-semibold uppercase">Members</p>
+                                                    <p className="text-base font-black text-slate-800">{stats.totalPeople}</p>
+                                                </div>
+                                                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                                                    <p className="text-[10px] text-slate-400 font-semibold uppercase">Spouses</p>
+                                                    <p className="text-base font-black text-slate-800">{stats.totalPartners}</p>
+                                                </div>
+                                                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                                                    <p className="text-[10px] text-slate-400 font-semibold uppercase">Generations</p>
+                                                    <p className="text-base font-black text-slate-800">{stats.maxGenerations}</p>
+                                                </div>
+                                                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                                                    <p className="text-[10px] text-slate-400 font-semibold uppercase">Total Nodes</p>
+                                                    <p className="text-base font-black text-slate-800">{stats.totalPeople + stats.totalPartners}</p>
+                                                </div>
+                                            </div>
+
+                                            <div className="h-px bg-slate-100 my-1"></div>
+
+                                            <div>
+                                                <p className="font-semibold text-slate-500 mb-1.5 uppercase text-[10px] tracking-wider">Gender Distribution</p>
+                                                <div className="flex items-center gap-1.5 bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                                                    <div 
+                                                        className="bg-blue-400 h-full" 
+                                                        style={{ width: `${(stats.genderStats.male / (stats.totalPeople || 1)) * 100}%` }}
+                                                        title={`Male: ${stats.genderStats.male}`}
+                                                    ></div>
+                                                    <div 
+                                                        className="bg-pink-400 h-full" 
+                                                        style={{ width: `${(stats.genderStats.female / (stats.totalPeople || 1)) * 100}%` }}
+                                                        title={`Female: ${stats.genderStats.female}`}
+                                                    ></div>
+                                                    <div 
+                                                        className="bg-slate-400 h-full" 
+                                                        style={{ width: `${(stats.genderStats.unspecified / (stats.totalPeople || 1)) * 100}%` }}
+                                                        title={`Unspecified: ${stats.genderStats.unspecified}`}
+                                                    ></div>
+                                                </div>
+                                                <div className="flex flex-col gap-1 mt-2 text-[10px] text-slate-500">
+                                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-400 inline-block"></span> Male ({stats.genderStats.male})</span>
+                                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-pink-400 inline-block"></span> Female ({stats.genderStats.female})</span>
+                                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-400 inline-block"></span> Unspecified ({stats.genderStats.unspecified})</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                        </div>
+
+                        {/* Workspace Panel */}
+                        <div className="flex-1 bg-white rounded-3xl p-6 shadow-sm border border-slate-100 min-h-[600px] flex flex-col relative overflow-hidden">
+                            
+                            <div className="flex flex-wrap items-center justify-between pb-4 border-b border-slate-100 gap-4 mb-6">
+                                <div>
+                                    <h2 className="text-lg font-black text-slate-800 flex items-center gap-2">
+                                        <Icon name="Sparkles" className="h-5 w-5 text-rose-500" /> Live Canvas Workspace
+                                    </h2>
+                                    <p className="text-xs text-slate-400">Click elements directly to edit details or build further branches.</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs bg-slate-100 text-slate-600 font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
+                                        <Icon name="Users" className="h-3 w-3" />
+                                        <span>Lineage Code Tree</span>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="flex-1 overflow-x-auto overflow-y-auto pb-8">
+                                <div className="min-w-[600px] inline-block p-2">
+                                    {viewMode === 'linear' ? (
+                                        <div className="flex flex-col gap-1.5 pl-2 relative">
+                                            {renderLinearTree(labeledTree, 0, handleAddPartner, handleAddChild, setEditingNode, setDeleteConfirmation, currentTheme)}
+                                        </div>
+                                    ) : (
+                                        <div className="flex justify-center p-4">
+                                            {renderCompactTree(labeledTree, handleAddPartner, handleAddChild, setEditingNode, setDeleteConfirmation, currentTheme)}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="hidden print:block text-center text-xs text-slate-400 border-t border-slate-200 pt-4 mt-8">
+                                Generated using HeritageTree Builder. Complete architectural lineage with perfect structural indexing.
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Edit Profile Sidebar Modal */}
+                    {editingNode && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex justify-end transition-opacity">
+                            <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col animate-slide-in-right overflow-y-auto">
+                                <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                                    <div className="flex items-center gap-2">
+                                        <div className="text-2xl p-1 bg-white rounded-lg border border-slate-200 shadow-sm">{editingNode.avatar || '👤'}</div>
+                                        <div>
+                                            <h3 className="text-base font-black text-slate-800">Edit Node Profile</h3>
+                                            <p className="text-[11px] text-slate-400 uppercase font-mono tracking-wider">Lineage Code: {editingNode.label}</p>
+                                        </div>
+                                    </div>
+                                    <button 
+                                        onClick={() => setEditingNode(null)} 
+                                        className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition"
+                                    >
+                                        <Icon name="X" className="h-5 w-5" />
+                                    </button>
+                                </div>
+
+                                <div className="p-6 flex-1 flex flex-col gap-5">
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Avatar / Icon</label>
+                                        <div className="flex flex-wrap gap-2 py-1">
+                                            {['👨', '👩', '👨‍🦳', '👩‍🦳', '👦', '👧', '👶', '💖', '👑', '⭐', '❤️'].map((emoji) => (
+                                                <button
+                                                    key={emoji}
+                                                    type="button"
+                                                    onClick={() => setEditingNode({ ...editingNode, avatar: emoji })}
+                                                    className={`text-xl p-2 rounded-xl border transition-all hover:scale-105 ${editingNode.avatar === emoji ? 'bg-rose-50 border-rose-400' : 'bg-white border-slate-200'}`}
+                                                >
+                                                    {emoji}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Full Name</label>
+                                        <input
+                                            type="text"
+                                            value={editingNode.name}
+                                            onChange={(e) => setEditingNode({ ...editingNode, name: e.target.value })}
+                                            className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none text-sm font-semibold text-slate-800"
+                                            placeholder="Enter full name..."
+                                        />
+                                    </div>
+
+                                    {editingNode.type === 'person' && (
+                                        <div className="flex flex-col gap-1.5">
+                                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Gender</label>
+                                            <div className="grid grid-cols-3 gap-2">
+                                                {[
+                                                    { value: 'male', label: 'Male' },
+                                                    { value: 'female', label: 'Female' },
+                                                    { value: 'unspecified', label: 'Other' }
+                                                ].map((g) => (
+                                                    <button
+                                                        key={g.value}
+                                                        type="button"
+                                                        onClick={() => setEditingNode({ ...editingNode, gender: g.value })}
+                                                        className={`py-2 px-3 border rounded-xl text-xs font-semibold transition ${editingNode.gender === g.value ? 'bg-slate-800 text-white border-slate-800' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                                                    >
+                                                        {g.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {editingNode.type === 'person' ? (
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="flex flex-col gap-1.5">
+                                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                                                    <Icon name="Calendar" className="h-3 w-3" /> Birth Date
+                                                </label>
+                                                <input
+                                                    type="date"
+                                                    value={editingNode.birthDate || ''}
+                                                    onChange={(e) => setEditingNode({ ...editingNode, birthDate: e.target.value })}
+                                                    className="px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none text-xs text-slate-800"
+                                                />
+                                            </div>
+                                            <div className="flex flex-col gap-1.5">
+                                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                                                    <Icon name="Calendar" className="h-3 w-3 text-red-400" /> Death Date
+                                                </label>
+                                                <input
+                                                    type="date"
+                                                    value={editingNode.deathDate || ''}
+                                                    onChange={(e) => setEditingNode({ ...editingNode, deathDate: e.target.value })}
+                                                    className="px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none text-xs text-slate-800"
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col gap-1.5">
+                                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                                                <Icon name="Calendar" className="h-3 w-3 text-rose-400" /> Union / Marriage Date
+                                            </label>
+                                            <input
+                                                type="date"
+                                                value={editingNode.marriageDate || ''}
+                                                onChange={(e) => setEditingNode({ ...editingNode, marriageDate: e.target.value })}
+                                                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none text-xs text-slate-800"
+                                            />
+                                        </div>
+                                    )}
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                                            <Icon name="BookOpen" className="h-3 w-3" /> Biography Notes
+                                        </label>
+                                        <textarea
+                                            rows={4}
+                                            value={editingNode.notes || ''}
+                                            onChange={(e) => setEditingNode({ ...editingNode, notes: e.target.value })}
+                                            className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none text-xs text-slate-800"
+                                            placeholder="Record milestones, achievements, or descriptions..."
+                                        ></textarea>
+                                    </div>
+                                </div>
+
+                                <div className="p-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3">
+                                    <button 
+                                        onClick={() => setEditingNode(null)} 
+                                        className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button 
+                                        onClick={() => handleSaveEdit(editingNode)} 
+                                        className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                                    >
+                                        Save Profile
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Delete Confirmation Modal */}
+                    {deleteConfirmation && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+                            <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-scale-up border border-slate-100">
+                                <div className="p-6">
+                                    <div className="w-12 h-12 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-600 mb-4">
+                                        <Icon name="Trash2" className="h-5 w-5" />
+                                    </div>
+                                    <h3 className="text-base font-black text-slate-800">Delete Descendance Branch?</h3>
+                                    <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                                        You are about to delete <strong className="text-slate-800 font-bold">{deleteConfirmation.name} ({deleteConfirmation.label})</strong>. 
+                                        <span className="text-red-600 font-semibold block mt-1">
+                                            Warning: This action will permanently delete this person/spouse AND all their hierarchical descendants (partners and children underneath).
+                                        </span>
+                                    </p>
+                                </div>
+                                <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2.5">
+                                    <button
+                                        onClick={() => setDeleteConfirmation(null)}
+                                        className="px-4 py-2 bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                                    >
+                                        No, Keep Branch
+                                    </button>
+                                    <button
+                                        onClick={() => handleDeleteNode(deleteConfirmation.id)}
+                                        className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition shadow-md"
+                                    >
+                                        Yes, Delete All
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        /* --- RENDER OPTION 1: LINEAR GRAPH FLOW (Diagram Replication) --- */
+        function renderLinearTree(node, depth, onAddPartner, onAddChild, onEdit, onDelete, theme) {
+            if (!node) return null;
+
+            const isPerson = node.type === 'person';
+            const indentStyle = { paddingLeft: `${depth * 44}px` };
+
+            if (isPerson) {
+                const hasPartners = node.partners && node.partners.length > 0;
+                
+                return (
+                    <div key={node.id} className="flex flex-col gap-1.5 w-full">
+                        <div className="flex items-center gap-2 group transition-all" style={indentStyle}>
+                            
+                            {/* Main Person Card */}
+                            <div className={`relative flex items-center justify-between w-64 p-3 border-2 rounded-2xl shadow-sm transition-all bg-white ${theme.cardPerson}`}>
+                                <div className="flex items-center gap-2.5">
+                                    <span className="text-2xl shrink-0 select-none">{node.avatar || '👤'}</span>
+                                    <div className="flex flex-col overflow-hidden">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-[10px] font-black uppercase font-mono px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 select-none">
+                                                {node.label}
+                                            </span>
+                                            {node.gender && node.gender !== 'unspecified' && (
+                                                <span className={`w-1.5 h-1.5 rounded-full ${node.gender === 'male' ? 'bg-blue-400' : 'bg-pink-400'}`}></span>
+                                            )}
+                                        </div>
+                                        <span className="text-xs font-black truncate max-w-[130px] pr-2 text-slate-800" title={node.name}>
+                                            {node.name}
+                                        </span>
+                                        {node.birthDate && (
+                                            <span className="text-[9px] text-slate-400 mt-0.5 font-semibold">
+                                                * {node.birthDate.split('-')[0]} {node.deathDate ? `† ${node.deathDate.split('-')[0]}` : ''}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-1">
+                                    <button
+                                        onClick={() => onAddPartner(node.id)}
+                                        className="w-6 h-6 rounded-lg bg-slate-50 hover:bg-slate-200 text-slate-600 font-black text-xs transition flex items-center justify-center border border-slate-200"
+                                        title={`Add Partner to ${node.name}`}
+                                    >
+                                        P
+                                    </button>
+                                    <button
+                                        onClick={() => onEdit(node)}
+                                        className="w-6 h-6 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 hover:text-blue-600 transition flex items-center justify-center border border-slate-100"
+                                    >
+                                        <Icon name="Edit3" className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                        onClick={() => onDelete(node)}
+                                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white font-bold text-[10px] transition opacity-0 group-hover:opacity-100 flex items-center justify-center shadow-md hover:bg-red-600"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Connection link */}
+                            {hasPartners && (
+                                <div className="w-4 h-0.5 bg-rose-300 relative">
+                                    <div className="absolute -top-1 left-1">
+                                        <Icon name="Heart" className="h-2.5 w-2.5 text-rose-400 fill-rose-400" />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* First Partner Card directly beside */}
+                            {hasPartners && (
+                                <div className="group/partner relative flex items-center justify-between w-64 p-3 border-2 rounded-2xl shadow-sm bg-rose-50 border-rose-200 text-rose-900">
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="text-2xl shrink-0 select-none">{node.partners[0].avatar || '👩'}</span>
+                                        <div className="flex flex-col overflow-hidden">
+                                            <div className="flex items-center gap-1">
+                                                <span className="text-[10px] font-black uppercase font-mono px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-800 select-none">
+                                                    {node.partners[0].label}
+                                                </span>
+                                            </div>
+                                            <span className="text-xs font-black truncate max-w-[130px] pr-2 text-rose-900" title={node.partners[0].name}>
+                                                {node.partners[0].name}
+                                            </span>
+                                            {node.partners[0].marriageDate && (
+                                                <span className="text-[9px] text-rose-400 mt-0.5 font-semibold">
+                                                    ⚭ {node.partners[0].marriageDate.split('-')[0]}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            onClick={() => onAddChild(node.partners[0].id)}
+                                            className="w-6 h-6 rounded-lg bg-rose-600 text-white font-black text-xs hover:bg-rose-700 transition flex items-center justify-center border border-rose-500 shadow-sm"
+                                            title="Add Child"
+                                        >
+                                            +
+                                        </button>
+                                        <button
+                                            onClick={() => onEdit(node.partners[0])}
+                                            className="w-6 h-6 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 transition flex items-center justify-center border border-rose-200"
+                                        >
+                                            <Icon name="Edit3" className="h-3 w-3" />
+                                        </button>
+                                        <button
+                                            onClick={() => onDelete(node.partners[0])}
+                                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-950 text-white font-bold text-[10px] transition opacity-0 group-hover/partner:opacity-100 flex items-center justify-center shadow-md hover:bg-red-600"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* First partner children recursion */}
+                        {hasPartners && node.partners[0].children && node.partners[0].children.map((child) => 
+                            renderLinearTree(child, depth + 1, onAddPartner, onAddChild, onEdit, onDelete, theme)
+                        )}
+
+                        {/* Subsequent Partners rendered sequentially below */}
+                        {hasPartners && node.partners.slice(1).map((partner) => {
+                            return (
+                                <div key={partner.id} className="flex flex-col gap-1.5 w-full">
+                                    <div className="flex items-center gap-2 group/partner" style={indentStyle}>
+                                        <div className="w-6 h-6 border-l-2 border-b-2 border-rose-200 rounded-bl-xl shrink-0 -mt-3 mr-1"></div>
+                                        <div className="group/partner relative flex items-center justify-between w-64 p-3 border-2 rounded-2xl shadow-sm bg-rose-50 border-rose-200 text-rose-900">
+                                            <div className="flex items-center gap-2.5">
+                                                <span className="text-2xl shrink-0 select-none">{partner.avatar || '👩'}</span>
+                                                <div className="flex flex-col overflow-hidden">
+                                                    <div className="flex items-center gap-1">
+                                                        <span className="text-[10px] font-black uppercase font-mono px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-800 select-none">
+                                                            {partner.label}
+                                                        </span>
+                                                    </div>
+                                                    <span className="text-xs font-black truncate max-w-[130px] pr-2 text-rose-900" title={partner.name}>
+                                                        {partner.name}
+                                                    </span>
+                                                    {partner.marriageDate && (
+                                                        <span className="text-[9px] text-rose-400 mt-0.5 font-semibold">
+                                                            ⚭ {partner.marriageDate.split('-')[0]}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    onClick={() => onAddChild(partner.id)}
+                                                    className="w-6 h-6 rounded-lg bg-rose-600 text-white font-black text-xs hover:bg-rose-700 transition flex items-center justify-center border border-rose-500 shadow-sm"
+                                                    title="Add Child"
+                                                >
+                                                    +
+                                                </button>
+                                                <button
+                                                    onClick={() => onEdit(partner)}
+                                                    className="w-6 h-6 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 transition flex items-center justify-center border border-rose-200"
+                                                >
+                                                    <Icon name="Edit3" className="h-3 w-3" />
+                                                </button>
+                                                <button
+                                                    onClick={() => onDelete(partner)}
+                                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-950 text-white font-bold text-[10px] transition opacity-0 group-hover/partner:opacity-100 flex items-center justify-center shadow-md hover:bg-red-600"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {partner.children && partner.children.map((child) => 
+                                        renderLinearTree(child, depth + 1, onAddPartner, onAddChild, onEdit, onDelete, theme)
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                );
+            }
+            return null;
+        }
+
+        /* --- RENDER OPTION 2: COMPACT CARD TREE LAYOUT --- */
+        function renderCompactTree(node, onAddPartner, onAddChild, onEdit, onDelete, theme) {
+            if (!node) return null;
+
+            const isPerson = node.type === 'person';
+
+            if (isPerson) {
+                const hasPartners = node.partners && node.partners.length > 0;
+                
+                return (
+                    <div key={node.id} className="flex flex-col items-center gap-4">
+                        <div className="flex flex-wrap items-center justify-center gap-3 bg-slate-50 border border-slate-200/50 p-3 rounded-2xl shadow-sm">
+                            
+                            {/* Person Card */}
+                            <div className={`relative group flex items-center justify-between w-60 p-3 border-2 rounded-xl bg-white ${theme.cardPerson}`}>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xl">{node.avatar || '👤'}</span>
+                                    <div className="flex flex-col">
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase font-mono">{node.label}</span>
+                                        <span className="text-xs font-black truncate max-w-[110px] text-slate-800">{node.name}</span>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                    <button
+                                        onClick={() => onAddPartner(node.id)}
+                                        className="w-5 h-5 rounded bg-slate-100 text-[10px] font-bold text-slate-700 hover:bg-slate-200 flex items-center justify-center"
+                                        title="Spouse"
+                                    >
+                                        P
+                                    </button>
+                                    <button
+                                        onClick={() => onEdit(node)}
+                                        className="w-5 h-5 rounded bg-slate-100 text-slate-500 hover:text-blue-600 flex items-center justify-center"
+                                    >
+                                        <Icon name="Edit3" className="h-2.5 w-2.5" />
+                                    </button>
+                                    <button
+                                        onClick={() => onDelete(node)}
+                                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-slate-900 text-white text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Partner list */}
+                            {hasPartners && (
+                                <div className="flex flex-col gap-1.5">
+                                    {node.partners.map((partner) => (
+                                        <div key={partner.id} className="relative group/spouse flex items-center justify-between w-60 p-2.5 border-2 rounded-xl bg-rose-50 border-rose-200 text-rose-950">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-xl">{partner.avatar || '👩'}</span>
+                                                <div className="flex flex-col">
+                                                    <span className="text-[9px] font-bold text-rose-400 uppercase font-mono">{partner.label}</span>
+                                                    <span className="text-xs font-black truncate max-w-[110px] text-rose-900">{partner.name}</span>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    onClick={() => onAddChild(partner.id)}
+                                                    className="w-5 h-5 rounded bg-rose-600 text-white font-black text-xs hover:bg-rose-700 flex items-center justify-center shadow-sm"
+                                                >
+                                                    +
+                                                </button>
+                                                <button
+                                                    onClick={() => onEdit(partner)}
+                                                    className="w-5 h-5 rounded bg-rose-100 text-rose-600 hover:bg-rose-200 flex items-center justify-center"
+                                                >
+                                                    <Icon name="Edit3" className="h-2.5 w-2.5" />
+                                                </button>
+                                                <button
+                                                    onClick={() => onDelete(partner)}
+                                                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-slate-900 text-white text-[8px] flex items-center justify-center opacity-0 group-hover/spouse:opacity-100 transition"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {hasPartners && (
+                            <div className="flex flex-col gap-6 items-center">
+                                <div className="w-0.5 h-4 bg-slate-200 -my-2"></div>
+                                <div className="flex flex-wrap items-start justify-center gap-6 relative">
+                                    {node.partners.flatMap((partner) => 
+                                        partner.children.map((child) => (
+                                            <div key={child.id} className="flex flex-col items-center">
+                                                {renderCompactTree(child, onAddPartner, onAddChild, onEdit, onDelete, theme)}
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            }
+            return null;
+        }
+
+        // Mount React application to DOM
+        const rootElement = document.getElementById('root');
+        const root = ReactDOM.createRoot(rootElement);
+        root.render(<App />);
+    </script>
+</body>
+</html>
